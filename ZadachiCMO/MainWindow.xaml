@@ -8,7 +8,7 @@
         Title="Расчёт СМО (марковские системы)" Height="760" Width="960">
     <Grid Margin="10">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="470"/>
+            <ColumnDefinition Width="480"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
@@ -31,7 +31,7 @@
             <TextBlock Text="Ёмкость системы K (только для ограниченной очереди):"/>
             <TextBox x:Name="TbK" Text="5" Margin="0,2,0,8"/>
 
-            <!-- Блок lambda с выбором единиц -->
+            <!-- lambda + единицы -->
             <TextBlock Text="Интенсивность входного потока lambda:"/>
             <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
                 <TextBox x:Name="TbLambda" Width="90" Text="6"/>
@@ -43,17 +43,32 @@
                 </ComboBox>
             </StackPanel>
 
-            <!-- Режим задания mu -->
+            <!-- выбор способа задания mu -->
             <TextBlock Text="Как задать интенсивность обслуживания mu?"/>
             <ComboBox x:Name="CbMuMode" SelectionChanged="CbMuMode_SelectionChanged" Margin="0,2,0,8">
-                <ComboBoxItem Content="Задать mu напрямую (заявок/час)" IsSelected="True"/>
+                <ComboBoxItem Content="Задать mu напрямую (с выбором единиц)" IsSelected="True"/>
                 <ComboBoxItem Content="Задать среднее время обслуживания t (с выбором единиц)"/>
             </ComboBox>
 
+            <!-- Панель прямого mu + единицы -->
+            <StackPanel x:Name="MuPanel">
+                <TextBlock x:Name="LblMu" Text="Интенсивность обслуживания одного канала mu:"/>
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
+                    <TextBox x:Name="TbMu" Width="90" Text="10"/>
+                    <ComboBox x:Name="CbMuUnit" Width="140" Margin="6,0,0,0">
+                        <ComboBoxItem Content="заявок/час" IsSelected="True"/>
+                        <ComboBoxItem Content="заявок/мин"/>
+                        <ComboBoxItem Content="заявок/сек"/>
+                        <ComboBoxItem Content="заявок/сутки"/>
+                    </ComboBox>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Панель времени обслуживания t -->
             <StackPanel x:Name="TimePanel" Visibility="Collapsed">
                 <TextBlock Text="Среднее время обслуживания t:"/>
                 <StackPanel Orientation="Horizontal" Margin="0,2,0,8">
-                    <TextBox x:Name="TbTime" Width="80" Text="2,5"/>
+                    <TextBox x:Name="TbTime" Width="90" Text="2,5"/>
                     <ComboBox x:Name="CbTimeUnit" Width="90" Margin="6,0,0,0">
                         <ComboBoxItem Content="мин" IsSelected="True"/>
                         <ComboBoxItem Content="сек"/>
@@ -63,13 +78,10 @@
                 </StackPanel>
             </StackPanel>
 
-            <TextBlock x:Name="LblMu" Text="Интенсивность обслуживания одного канала mu (заявок/час):"/>
-            <TextBox x:Name="TbMu" Text="10" Margin="0,2,0,8"/>
-
             <Button Content="Рассчитать" Click="BtnCalc_Click" Padding="10,6"
                     FontWeight="Bold" Margin="0,8,0,0"/>
 
-            <TextBlock Text="Подсказка: lambda и время обслуживания можно задавать в разных единицах (час, мин, сек, сутки). Программа сама приведёт их к 'заявок/час' и посчитает."
+            <TextBlock Text="Подсказка: lambda и mu можно задавать в час, мин, сек или сутки. Программа сама приводит к 'заявок/час'."
                        TextWrapping="Wrap" Foreground="Gray" FontSize="11"
                        Margin="0,10,0,0"/>
         </StackPanel>

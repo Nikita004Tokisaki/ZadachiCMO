@@ -15,21 +15,17 @@ namespace ZadachiCMO
 
         private void CbMuMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (LblMu == null || TbMu == null || TimePanel == null) return;
+            if (LblMu == null || TbMu == null || TimePanel == null || MuPanel == null) return;
 
             if (CbMuMode.SelectedIndex == 0)
             {
+                MuPanel.Visibility = Visibility.Visible;
                 TimePanel.Visibility = Visibility.Collapsed;
-                LblMu.Visibility = Visibility.Visible;
-                TbMu.Visibility = Visibility.Visible;
-                LblMu.Text = "Интенсивность обслуживания одного канала mu (заявок/час):";
-                TbMu.Text = "10";
             }
             else
             {
+                MuPanel.Visibility = Visibility.Collapsed;
                 TimePanel.Visibility = Visibility.Visible;
-                LblMu.Visibility = Visibility.Collapsed;
-                TbMu.Visibility = Visibility.Collapsed;
             }
         }
 
@@ -41,7 +37,6 @@ namespace ZadachiCMO
                 int K = 0;
                 int.TryParse(TbK.Text.Trim(), out K);
 
-                // lambda: ввод + приведение к "заявок/час"
                 double lambdaInput = Parse(TbLambda.Text);
                 string lambdaUnit = (CbLambdaUnit.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "заявок/час";
                 double lambda = ConvertRateToPerHour(lambdaInput, lambdaUnit);
@@ -51,7 +46,12 @@ namespace ZadachiCMO
 
                 if (CbMuMode.SelectedIndex == 0)
                 {
-                    mu = Parse(TbMu.Text); // уже заявок/час
+                    double muInput = Parse(TbMu.Text);
+                    string muUnit = (CbMuUnit.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "заявок/час";
+                    mu = ConvertRateToPerHour(muInput, muUnit);
+
+                    if (muUnit != "заявок/час")
+                        muInfo = $"   (mu введена как {Fmt(muInput)} {muUnit} -> {Fmt(mu)} заявок/час)";
                 }
                 else
                 {
@@ -130,7 +130,6 @@ namespace ZadachiCMO
             throw new Exception("Не число: " + s);
         }
 
-        // Приведение интенсивности к "заявок/час"
         private double ConvertRateToPerHour(double value, string unit)
         {
             switch (unit)
@@ -143,7 +142,6 @@ namespace ZadachiCMO
             }
         }
 
-        // Приведение времени обслуживания к часам
         private double ConvertTimeToHours(double value, string unit)
         {
             switch (unit)
@@ -170,6 +168,18 @@ namespace ZadachiCMO
             return $"{val} ({pct} %)";
         }
 
+        private string PowStr(double a, int k)
+        {
+            return $"{Fmt(a)}^{k}";
+        }
+
+        private static double Factorial(int n)
+        {
+            double f = 1;
+            for (int i = 1; i <= n; i++) f *= i;
+            return f;
+        }
+
         // =====================================================
         // M/M/c/беск — неограниченная очередь
         // =====================================================
@@ -178,44 +188,74 @@ namespace ZadachiCMO
             double rho = lambda / mu;
             double utilization = lambda / (c * mu);
 
-            sb.AppendLine($"Приведённая интенсивность rho = lambda/mu = {Fmt(rho)}");
-            sb.AppendLine($"Загрузка канала rho/c = {Fmt(utilization)}");
+            sb.AppendLine("=== Пошаговое решение ===");
+            sb.AppendLine($"rho = lambda/mu = {Fmt(lambda)} / {Fmt(mu)} = {Fmt(rho)}");
+            sb.AppendLine($"rho/c = {Fmt(rho)} / {c} = {Fmt(utilization)}");
 
             if (utilization >= 1.0)
             {
-                sb.AppendLine("ВНИМАНИЕ: lambda >= c*mu - система перегружена, стационарный режим не существует.");
+                sb.AppendLine("ВНИМАНИЕ: система перегружена, стационарного режима нет.");
                 return;
             }
 
+            var parts = new StringBuilder();
             double sum = 0;
             double fact = 1;
             for (int k = 0; k <= c - 1; k++)
             {
                 if (k > 0) fact *= k;
-                sum += Math.Pow(rho, k) / fact;
+                double term = Math.Pow(rho, k) / fact;
+                sum += term;
+                if (k > 0) parts.Append(" + ");
+                parts.Append($"{PowStr(rho, k)}/{Fmt(fact)}");
             }
             fact *= c;
             double lastTerm = Math.Pow(rho, c) / (fact * (1 - rho / c));
-            double P0 = 1.0 / (sum + lastTerm);
+            parts.Append($" + {PowStr(rho, c)}/({Fmt(fact)}*(1 - {Fmt(rho)}/{c}))");
+
+            double denom = sum + lastTerm;
+            double P0 = 1.0 / denom;
+
+            sb.AppendLine($"P0 = 1 / ( {parts} )");
+            sb.AppendLine($"   = 1 / {Fmt(denom)} = {Fmt(P0)}");
 
             double Pw = lastTerm * P0;
+            sb.AppendLine($"Pw = ( {PowStr(rho, c)} / ({Fmt(fact)}*(1 - {Fmt(rho)}/{c})) ) * {Fmt(P0)} = {Fmt(Pw)}");
+
             double Lq = Pw * utilization / (1 - utilization);
+            sb.AppendLine($"Lq = {Fmt(Pw)} * {Fmt(utilization)} / (1 - {Fmt(utilization)}) = {Fmt(Lq)}");
+
             double Wq = Lq / lambda;
+            sb.AppendLine($"Wq = {Fmt(Lq)} / {Fmt(lambda)} = {Fmt(Wq)} час");
+
             double Ls = Lq + rho;
+            sb.AppendLine($"Ls = {Fmt(Lq)} + {Fmt(rho)} = {Fmt(Ls)}");
+
             double Ws = Wq + 1.0 / mu;
+            sb.AppendLine($"Ws = {Fmt(Wq)} + 1/{Fmt(mu)} = {Fmt(Ws)} час");
 
             sb.AppendLine();
             sb.AppendLine("=== Результаты ===");
-            sb.AppendLine($"P0 (система пуста)               = {FmtP(P0)}");
-            sb.AppendLine($"Pw (вероятность ожидания)        = {FmtP(Pw)}");
-            sb.AppendLine($"Вероятность немедленного обслуж. = {FmtP(1 - Pw)}");
-            sb.AppendLine($"Средняя длина очереди Lq         = {Fmt(Lq)}");
-            sb.AppendLine($"Среднее число в системе Ls       = {Fmt(Ls)}");
+            sb.AppendLine($"P0 = {FmtP(P0)}");
+            sb.AppendLine($"Pw = {FmtP(Pw)}");
+            sb.AppendLine($"Вероятность немедленного обслуживания = {FmtP(1 - Pw)}");
+            sb.AppendLine($"Lq = {Fmt(Lq)}");
+            sb.AppendLine($"Ls = {Fmt(Ls)}");
+            AppendTime(sb, "Wq", Wq);
+            AppendTime(sb, "Ws", Ws);
+            sb.AppendLine($"Среднее число занятых каналов = {Fmt(rho)} (загрузка {Fmt(utilization * 100, 2)} %)");
 
-            AppendTime(sb, "Среднее время ожидания Wq", Wq);
-            AppendTime(sb, "Среднее время в системе Ws", Ws);
-
-            sb.AppendLine($"Среднее число занятых каналов    = {Fmt(rho)} (загрузка {Fmt(utilization * 100, 2)} %)");
+            // --- Формулы ---
+            sb.AppendLine();
+            sb.AppendLine("=== Использованные формулы ===");
+            sb.AppendLine("rho = lambda / mu");
+            sb.AppendLine("rho/c = lambda / (c * mu)");
+            sb.AppendLine("P0 = 1 / [ sum_{k=0..c-1} rho^k/k! + rho^c/(c!*(1 - rho/c)) ]");
+            sb.AppendLine("Pw = [ rho^c / (c!*(1 - rho/c)) ] * P0");
+            sb.AppendLine("Lq = Pw * (rho/c) / (1 - rho/c)");
+            sb.AppendLine("Wq = Lq / lambda");
+            sb.AppendLine("Ls = Lq + rho");
+            sb.AppendLine("Ws = Wq + 1/mu");
         }
 
         // =====================================================
@@ -225,44 +265,86 @@ namespace ZadachiCMO
         {
             double rho = lambda / mu;
 
-            double P0 = CalcP0_Limited(c, K, rho);
-            double PK = ProbabilityK(c, K, rho) * P0;
+            sb.AppendLine("=== Пошаговое решение ===");
+            sb.AppendLine($"rho = lambda/mu = {Fmt(lambda)} / {Fmt(mu)} = {Fmt(rho)}");
 
-            double Lq = 0;
-            for (int k = c + 1; k <= K; k++)
-                Lq += (k - c) * ProbabilityK(c, k, rho) * P0;
-
-            double Ls = Lq + (rho * (1 - PK));
-            double lambdaEff = lambda * (1 - PK);
-            double Wq = Lq / lambdaEff;
-            double Ws = Ls / lambdaEff;
-
-            sb.AppendLine();
-            sb.AppendLine("=== Результаты ===");
-            sb.AppendLine($"P0 (система пуста)         = {FmtP(P0)}");
-            sb.AppendLine($"P_отк (вероятность отказа) = {FmtP(PK)}");
-            sb.AppendLine($"Относительная проп. спос.  = {FmtP(1 - PK)}");
-            sb.AppendLine($"Абсолютная проп. спос.     = {Fmt(lambdaEff)} заявок/час");
-            sb.AppendLine($"Средняя длина очереди Lq   = {Fmt(Lq)}");
-            sb.AppendLine($"Среднее число в системе Ls = {Fmt(Ls)}");
-
-            AppendTime(sb, "Среднее время ожидания Wq", Wq);
-            AppendTime(sb, "Среднее время в системе Ws", Ws);
-        }
-
-        private static double CalcP0_Limited(int c, int K, double rho)
-        {
             double sum = 0;
             double fact = 1;
+            var parts = new StringBuilder();
             for (int k = 0; k <= c; k++)
             {
                 if (k > 0) fact *= k;
-                sum += Math.Pow(rho, k) / fact;
+                double term = Math.Pow(rho, k) / fact;
+                sum += term;
+                if (k > 0) parts.Append(" + ");
+                parts.Append($"{PowStr(rho, k)}/{Fmt(fact)}");
             }
             double cFact = fact;
             for (int k = c + 1; k <= K; k++)
-                sum += Math.Pow(rho, k) / (cFact * Math.Pow(c, k - c));
-            return 1.0 / sum;
+            {
+                double term = Math.Pow(rho, k) / (cFact * Math.Pow(c, k - c));
+                sum += term;
+                parts.Append($" + {PowStr(rho, k)}/({Fmt(cFact)}*{PowStr(c, k - c)})");
+            }
+            double P0 = 1.0 / sum;
+
+            sb.AppendLine($"P0 = 1 / ( {parts} ) = 1 / {Fmt(sum)} = {Fmt(P0)}");
+
+            double factorK = ProbabilityK(c, K, rho);
+            double PK = factorK * P0;
+            sb.AppendLine($"P_отк = {Fmt(factorK)} * {Fmt(P0)} = {Fmt(PK)}");
+
+            double Q = 1 - PK;
+            double lambdaEff = lambda * Q;
+            sb.AppendLine($"Q = 1 - {Fmt(PK)} = {Fmt(Q)}");
+            sb.AppendLine($"A = {Fmt(lambda)} * {Fmt(Q)} = {Fmt(lambdaEff)} заявок/час");
+
+            double Lq = 0;
+            var lqParts = new StringBuilder();
+            for (int k = c + 1; k <= K; k++)
+            {
+                double pk = ProbabilityK(c, k, rho) * P0;
+                double term = (k - c) * pk;
+                Lq += term;
+                if (lqParts.Length > 0) lqParts.Append(" + ");
+                lqParts.Append($"({k - c})*{Fmt(pk)}");
+            }
+            sb.AppendLine($"Lq = {lqParts} = {Fmt(Lq)}");
+
+            double Ls = Lq + rho * (1 - PK);
+            sb.AppendLine($"Ls = {Fmt(Lq)} + {Fmt(rho)}*(1 - {Fmt(PK)}) = {Fmt(Ls)}");
+
+            double Wq = Lq / lambdaEff;
+            sb.AppendLine($"Wq = {Fmt(Lq)} / {Fmt(lambdaEff)} = {Fmt(Wq)} час");
+
+            double Ws = Ls / lambdaEff;
+            sb.AppendLine($"Ws = {Fmt(Ls)} / {Fmt(lambdaEff)} = {Fmt(Ws)} час");
+
+            sb.AppendLine();
+            sb.AppendLine("=== Результаты ===");
+            sb.AppendLine($"P0 = {FmtP(P0)}");
+            sb.AppendLine($"P_отк = {FmtP(PK)}");
+            sb.AppendLine($"Относительная проп. спос. = {FmtP(Q)}");
+            sb.AppendLine($"Абсолютная проп. спос. = {Fmt(lambdaEff)} заявок/час");
+            sb.AppendLine($"Lq = {Fmt(Lq)}");
+            sb.AppendLine($"Ls = {Fmt(Ls)}");
+            AppendTime(sb, "Wq", Wq);
+            AppendTime(sb, "Ws", Ws);
+
+            // --- Формулы ---
+            sb.AppendLine();
+            sb.AppendLine("=== Использованные формулы ===");
+            sb.AppendLine("rho = lambda / mu");
+            sb.AppendLine("P0 = 1 / [ sum_{k=0..c} rho^k/k! + sum_{k=c+1..K} rho^k/(c!*c^(k-c)) ]");
+            sb.AppendLine("P_отк = rho^K/(c!*c^(K-c)) * P0");
+            sb.AppendLine("Q = 1 - P_отк");
+            sb.AppendLine("A = lambda * Q");
+            sb.AppendLine("Lq = sum_{k=c+1..K} (k-c) * rho^k/(c!*c^(k-c)) * P0");
+            sb.AppendLine("Ls = Lq + rho*(1 - P_отк)");
+            sb.AppendLine("Wq = Lq / A");
+            sb.AppendLine("Ws = Ls / A");
+            sb.AppendLine("Примечание: для одноканальной (c=1) формула P0 совпадает с классической:");
+            sb.AppendLine("P0 = (1 - rho) / (1 - rho^(m+2)), где m = K - 1, т.е. K = m + 1 = 4");
         }
 
         private static double ProbabilityK(int c, int K, double rho)
@@ -287,41 +369,70 @@ namespace ZadachiCMO
         {
             double rho = lambda / mu;
 
+            sb.AppendLine("=== Пошаговое решение ===");
+            sb.AppendLine($"rho = lambda/mu = {Fmt(lambda)} / {Fmt(mu)} = {Fmt(rho)}");
+
             double sum = 0;
             double fact = 1;
+            var parts = new StringBuilder();
             for (int k = 0; k <= c; k++)
             {
                 if (k > 0) fact *= k;
-                sum += Math.Pow(rho, k) / fact;
+                double term = Math.Pow(rho, k) / fact;
+                sum += term;
+                if (k > 0) parts.Append(" + ");
+                parts.Append($"{PowStr(rho, k)}/{Fmt(fact)}");
             }
             double P0 = 1.0 / sum;
 
-            double P_otk = ProbabilityK(c, c, rho) * P0;
+            sb.AppendLine($"P0 = 1 / ( {parts} ) = 1 / {Fmt(sum)} = {Fmt(P0)}");
+
+            double factorC = ProbabilityK(c, c, rho);
+            double P_otk = factorC * P0;
+            sb.AppendLine($"P_отк = ( {PowStr(rho, c)} / {Fmt(Factorial(c))} ) * {Fmt(P0)} = {Fmt(P_otk)}");
+
             double q = 1 - P_otk;
+            sb.AppendLine($"q = 1 - {Fmt(P_otk)} = {Fmt(q)}");
+
             double A = lambda * q;
+            sb.AppendLine($"A = {Fmt(lambda)} * {Fmt(q)} = {Fmt(A)} заявок/час");
+
             double kAvg = A / mu;
+            sb.AppendLine($"k_ср = {Fmt(A)} / {Fmt(mu)} = {Fmt(kAvg)}");
 
             sb.AppendLine();
             sb.AppendLine("=== Результаты ===");
-            sb.AppendLine($"P0 (все каналы свободны)      = {FmtP(P0)}");
-            sb.AppendLine($"P_отк (вероятность отказа)    = {FmtP(P_otk)}");
-            sb.AppendLine($"Вероятность обслуживания      = {FmtP(q)}");
-            sb.AppendLine($"Относительная проп. спос.     = {FmtP(q)}");
-            sb.AppendLine($"Абсолютная проп. спос. A      = {Fmt(A)} заявок/час");
+            sb.AppendLine($"P0 = {FmtP(P0)}");
+            sb.AppendLine($"P_отк = {FmtP(P_otk)}");
+            sb.AppendLine($"Вероятность обслуживания = {FmtP(q)}");
+            sb.AppendLine($"Относительная проп. спос. = {FmtP(q)}");
+            sb.AppendLine($"Абсолютная проп. спос. A = {Fmt(A)} заявок/час");
             sb.AppendLine($"Среднее число занятых каналов = {Fmt(kAvg)}");
+            AppendTime(sb, "W (для обслуженных)", 1.0 / mu);
 
-            AppendTime(sb, "Среднее время пребывания W (для обслуженных)", 1.0 / mu);
+            // --- Формулы ---
+            sb.AppendLine();
+            sb.AppendLine("=== Использованные формулы ===");
+            sb.AppendLine("rho = lambda / mu");
+            sb.AppendLine("P0 = 1 / sum_{k=0..c} rho^k/k!");
+            sb.AppendLine("P_отк = rho^c/c! * P0");
+            sb.AppendLine("q = 1 - P_отк");
+            sb.AppendLine("A = lambda * q");
+            sb.AppendLine("k_ср = A / mu");
+            sb.AppendLine("W = 1 / mu (для обслуженных заявок)");
         }
 
         // =====================================================
-        // Вывод времени: часы / минуты / секунды
+        // Вывод времени: сутки / часы / минуты / секунды
         // =====================================================
         private void AppendTime(StringBuilder sb, string label, double hours)
         {
+            double days = hours / 24.0;
             double minutes = hours * 60.0;
             double seconds = hours * 3600.0;
 
             sb.AppendLine($"{label}:");
+            sb.AppendLine($"    = {Fmt(days, 6)} сут");
             sb.AppendLine($"    = {Fmt(hours, 6)} ч");
             sb.AppendLine($"    = {Fmt(minutes, 4)} мин");
             sb.AppendLine($"    = {Fmt(seconds, 2)} с");
