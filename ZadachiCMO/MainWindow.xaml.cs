@@ -236,26 +236,14 @@ namespace ZadachiCMO
 
             sb.AppendLine();
             sb.AppendLine("=== Результаты ===");
-            sb.AppendLine($"P0 = {FmtP(P0)}");
-            sb.AppendLine($"Pw = {FmtP(Pw)}");
-            sb.AppendLine($"Вероятность немедленного обслуживания = {FmtP(1 - Pw)}");
-            sb.AppendLine($"Lq = {Fmt(Lq)}");
-            sb.AppendLine($"Ls = {Fmt(Ls)}");
-            AppendTime(sb, "Wq", Wq);
-            AppendTime(sb, "Ws", Ws);
-            sb.AppendLine($"Среднее число занятых каналов = {Fmt(rho)} (загрузка {Fmt(utilization * 100, 2)} %)");
-
-            // --- Формулы ---
-            sb.AppendLine();
-            sb.AppendLine("=== Использованные формулы ===");
-            sb.AppendLine("rho = lambda / mu");
-            sb.AppendLine("rho/c = lambda / (c * mu)");
-            sb.AppendLine("P0 = 1 / [ sum_{k=0..c-1} rho^k/k! + rho^c/(c!*(1 - rho/c)) ]");
-            sb.AppendLine("Pw = [ rho^c / (c!*(1 - rho/c)) ] * P0");
-            sb.AppendLine("Lq = Pw * (rho/c) / (1 - rho/c)");
-            sb.AppendLine("Wq = Lq / lambda");
-            sb.AppendLine("Ls = Lq + rho");
-            sb.AppendLine("Ws = Wq + 1/mu");
+            sb.AppendLine($"Вероятность простоя системы (P0)                         = {FmtP(P0)}");
+            sb.AppendLine($"Вероятность ожидания в очереди (Pw)                      = {FmtP(Pw)}");
+            sb.AppendLine($"Вероятность немедленного обслуживания (1 - Pw)           = {FmtP(1 - Pw)}");
+            sb.AppendLine($"Средняя длина очереди (Lq)                               = {Fmt(Lq)}");
+            sb.AppendLine($"Среднее число заявок в системе (Ls)                      = {Fmt(Ls)}");
+            AppendTime(sb, "Среднее время ожидания в очереди (Wq)", Wq);
+            AppendTime(sb, "Среднее время пребывания заявки в системе (Ws)", Ws);
+            sb.AppendLine($"Среднее число занятых каналов (rho)                      = {Fmt(rho)} (загрузка {Fmt(utilization * 100, 2)} %)");
         }
 
         // =====================================================
@@ -322,29 +310,26 @@ namespace ZadachiCMO
 
             sb.AppendLine();
             sb.AppendLine("=== Результаты ===");
-            sb.AppendLine($"P0 = {FmtP(P0)}");
-            sb.AppendLine($"P_отк = {FmtP(PK)}");
-            sb.AppendLine($"Относительная проп. спос. = {FmtP(Q)}");
-            sb.AppendLine($"Абсолютная проп. спос. = {Fmt(lambdaEff)} заявок/час");
-            sb.AppendLine($"Lq = {Fmt(Lq)}");
-            sb.AppendLine($"Ls = {Fmt(Ls)}");
-            AppendTime(sb, "Wq", Wq);
-            AppendTime(sb, "Ws", Ws);
+            sb.AppendLine($"Вероятность простоя системы (P0)                         = {FmtP(P0)}");
+            sb.AppendLine($"Вероятность отказа (P_отк)                               = {FmtP(PK)}");
+            sb.AppendLine($"Относительная пропускная способность (Q)                 = {FmtP(Q)}");
+            sb.AppendLine($"Абсолютная пропускная способность (A)                    = {Fmt(lambdaEff)} заявок/час");
+            sb.AppendLine($"Средняя длина очереди (Lq)                               = {Fmt(Lq)}");
+            sb.AppendLine($"Среднее число заявок в системе (Ls)                      = {Fmt(Ls)}");
+            AppendTime(sb, "Среднее время ожидания в очереди (Wq)", Wq);
+            AppendTime(sb, "Среднее время пребывания заявки в системе (Ws)", Ws);
 
-            // --- Формулы ---
             sb.AppendLine();
             sb.AppendLine("=== Использованные формулы ===");
             sb.AppendLine("rho = lambda / mu");
-            sb.AppendLine("P0 = 1 / [ sum_{k=0..c} rho^k/k! + sum_{k=c+1..K} rho^k/(c!*c^(k-c)) ]");
+            sb.AppendLine("P0 = 1 / [ sum_(k=0..c) rho^k/k! + sum_(k=c+1..K) rho^k/(c!*c^(k-c)) ]");
             sb.AppendLine("P_отк = rho^K/(c!*c^(K-c)) * P0");
             sb.AppendLine("Q = 1 - P_отк");
             sb.AppendLine("A = lambda * Q");
-            sb.AppendLine("Lq = sum_{k=c+1..K} (k-c) * rho^k/(c!*c^(k-c)) * P0");
+            sb.AppendLine("Lq = sum_(k=c+1..K) (k-c) * rho^k/(c!*c^(k-c)) * P0");
             sb.AppendLine("Ls = Lq + rho*(1 - P_отк)");
             sb.AppendLine("Wq = Lq / A");
             sb.AppendLine("Ws = Ls / A");
-            sb.AppendLine("Примечание: для одноканальной (c=1) формула P0 совпадает с классической:");
-            sb.AppendLine("P0 = (1 - rho) / (1 - rho^(m+2)), где m = K - 1, т.е. K = m + 1 = 4");
         }
 
         private static double ProbabilityK(int c, int K, double rho)
@@ -402,19 +387,18 @@ namespace ZadachiCMO
 
             sb.AppendLine();
             sb.AppendLine("=== Результаты ===");
-            sb.AppendLine($"P0 = {FmtP(P0)}");
-            sb.AppendLine($"P_отк = {FmtP(P_otk)}");
-            sb.AppendLine($"Вероятность обслуживания = {FmtP(q)}");
-            sb.AppendLine($"Относительная проп. спос. = {FmtP(q)}");
-            sb.AppendLine($"Абсолютная проп. спос. A = {Fmt(A)} заявок/час");
-            sb.AppendLine($"Среднее число занятых каналов = {Fmt(kAvg)}");
-            AppendTime(sb, "W (для обслуженных)", 1.0 / mu);
+            sb.AppendLine($"Вероятность простоя системы (P0)                         = {FmtP(P0)}");
+            sb.AppendLine($"Вероятность отказа (P_отк)                               = {FmtP(P_otk)}");
+            sb.AppendLine($"Вероятность обслуживания (q)                             = {FmtP(q)}");
+            sb.AppendLine($"Относительная пропускная способность (q)                 = {FmtP(q)}");
+            sb.AppendLine($"Абсолютная пропускная способность (A)                    = {Fmt(A)} заявок/час");
+            sb.AppendLine($"Среднее число занятых каналов (k_ср)                     = {Fmt(kAvg)}");
+            AppendTime(sb, "Среднее время пребывания заявки в системе (W)", 1.0 / mu);
 
-            // --- Формулы ---
             sb.AppendLine();
             sb.AppendLine("=== Использованные формулы ===");
             sb.AppendLine("rho = lambda / mu");
-            sb.AppendLine("P0 = 1 / sum_{k=0..c} rho^k/k!");
+            sb.AppendLine("P0 = 1 / sum_(k=0..c) rho^k/k!");
             sb.AppendLine("P_отк = rho^c/c! * P0");
             sb.AppendLine("q = 1 - P_отк");
             sb.AppendLine("A = lambda * q");
